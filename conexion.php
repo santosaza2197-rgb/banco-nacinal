@@ -10,5 +10,5 @@ if ($conexion->connect_error) {
     die("Error de conexión: " . $conexion->connect_error);
 }
 
-echo "Conexión exitosa a banco_nacional_changuinola";
+echo "Conexión exitosa ";
 ?>
