@@ -140,6 +140,80 @@ body::after {
     color: #94a3b8;
 }
 
+.password-requirements {
+    display: grid;
+    gap: 4px;
+    margin: 7px 0 8px;
+    padding: 7px 9px;
+    border: 1px solid #cbd5e1;
+    border-left: 4px solid #64748b;
+    border-radius: 5px;
+    background: #ffffff;
+    font-size: 13px;
+    line-height: 1.45;
+    opacity: 1;
+}
+
+.password-requirements .password-requirement {
+    display: block;
+    color: #c62828 !important;
+    font-weight: 700;
+    opacity: 1 !important;
+}
+
+.password-requirements .password-requirement.cumplido {
+    color: #16803c !important;
+}
+
+.password-panel-wrapper {
+    display: grid;
+    gap: 8px;
+}
+
+.password-panel {
+    padding: 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #ffffff;
+}
+
+.password-panel .input-group input {
+    color: #173b57;
+    background: #ffffff;
+    border-color: #94a3b8;
+}
+
+.password-panel .input-group input::placeholder {
+    color: #64748b;
+}
+
+.password-panel .field-label,
+.password-panel > small {
+    color: #173b57 !important;
+    opacity: 1 !important;
+    font-weight: 700;
+}
+
+.password-panel .field-label {
+    font-size: 13px;
+}
+
+.password-panel > small {
+    display: block;
+    font-size: 12px;
+}
+
+.password-visibility-toggle {
+    width: fit-content;
+    padding: 3px 0;
+    border: 0;
+    background: transparent;
+    color: #0b5cab;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 700;
+}
+
 .toggle-password {
     position: absolute;
     right: 10px;
@@ -300,4 +374,14 @@ body::after {
     font-size: 12px;
     margin-bottom: 16px;
     line-height: 1.5;
+}
+
+.login-error {
+    margin: 12px 0;
+    padding: 9px 10px;
+    color: #ffd9d9;
+    background: rgba(179, 77, 77, .2);
+    border: 1px solid rgba(255, 180, 180, .35);
+    border-radius: 6px;
+    font-size: 13px;
 }

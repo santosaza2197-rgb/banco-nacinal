@@ -207,6 +207,7 @@ CREATE TABLE `usuarios` (
   `id` int(11) NOT NULL,
   `nombre` varchar(100) NOT NULL,
   `apellido` varchar(100) NOT NULL,
+  `usuario` varchar(50) NOT NULL,
   `cedula` varchar(20) NOT NULL,
   `correo` varchar(100) NOT NULL,
   `telefono` varchar(20) DEFAULT NULL,
@@ -220,16 +221,44 @@ CREATE TABLE `usuarios` (
   `monto_mensual_esperado` decimal(12,2) NOT NULL DEFAULT 0.00
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+-- --------------------------------------------------------
+
+--
+-- Estructura de tabla para la tabla `recuperacion_contrasena`
+--
+
+CREATE TABLE `recuperacion_contrasena` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `usuario_id` int(11) NOT NULL,
+  `codigo_hash` varchar(255) NOT NULL,
+  `creado_at` datetime NOT NULL,
+  `expira_at` datetime NOT NULL,
+  `usado` tinyint(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 --
 -- Volcado de datos para la tabla `usuarios`
 --
 
-INSERT INTO `usuarios` (`id`, `nombre`, `apellido`, `cedula`, `correo`, `telefono`, `contrasena`, `fecha_registro`, `debe_cambiar_contrasena`, `es_admin`, `rol`, `categoria_riesgo`, `proposito_cuenta`, `monto_mensual_esperado`) VALUES
-(1, 'Juan', 'santos', '1-759-1352', 'juan@correo.com', '60000000', '$2y$10$971rthRc9sOC9AKC1qXTDeTSnC6VE8lmMVQz2i6AZVUW4ouGpRDgC', '2026-09-05 13:21:25', 0, 1, 'admin', 'bajo', NULL, 0.00);
+INSERT INTO `usuarios` (`id`, `nombre`, `apellido`, `usuario`, `cedula`, `correo`, `telefono`, `contrasena`, `fecha_registro`, `debe_cambiar_contrasena`, `es_admin`, `rol`, `categoria_riesgo`, `proposito_cuenta`, `monto_mensual_esperado`) VALUES
+(1, 'Juan', 'santos', 'juan', '1-759-1352', 'juan@correo.com', '60000000', '$2y$10$971rthRc9sOC9AKC1qXTDeTSnC6VE8lmMVQz2i6AZVUW4ouGpRDgC', '2026-09-05 13:21:25', 0, 1, 'admin', 'bajo', NULL, 0.00);
 
 --
 -- Índices para tablas volcadas
 --
+
+--
+-- Indices de la tabla `recuperacion_contrasena`
+--
+ALTER TABLE `recuperacion_contrasena`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `usuario_id` (`usuario_id`);
+
+--
+-- Restriccion para la tabla `recuperacion_contrasena`
+--
+ALTER TABLE `recuperacion_contrasena`
+  ADD CONSTRAINT `fk_recuperacion_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE;
 
 --
 -- Indices de la tabla `alertas`
@@ -316,6 +345,7 @@ ALTER TABLE `transacciones`
 --
 ALTER TABLE `usuarios`
   ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `usuario` (`usuario`),
   ADD UNIQUE KEY `cedula` (`cedula`),
   ADD UNIQUE KEY `correo` (`correo`);
 
