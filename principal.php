@@ -2,6 +2,14 @@
 // Iniciar la sesión antes de leer o modificar $_SESSION.
 session_start();
 
+// Verificación de sesión expirada (20 minutos = 1200 segundos).
+if (isset($_SESSION['ultima_actividad']) && (time() - $_SESSION['ultima_actividad'] > 1200)) {
+    session_destroy();
+    header('Location: loing.php?expirada=1');
+    exit;
+}
+$_SESSION['ultima_actividad'] = time();
+
 // El cierre de sesión se procesa antes de enviar cualquier HTML.
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['cerrar_sesion'])) {
 	$_SESSION = [];
@@ -141,7 +149,7 @@ $mayor_gasto = $categorias_gastos ? max($categorias_gastos) : 1;
 				<a class="nav-enlace" href="transferir.php"><span class="icono icono-flecha"></span>Transferir</a>
 				<a class="nav-enlace" href="pagar_servicio.php"><span class="icono icono-documento"></span>Pagar servicios</a>
 				<a class="nav-enlace" href="tarjetas.php"><span class="icono icono-tarjeta"></span>Mis tarjetas</a>
-				<a class="nav-enlace" href="#prestamos"><span class="icono icono-prestamo"></span>Préstamos</a>
+				<a class="nav-enlace" href="prestamos.php"><span class="icono icono-prestamo"></span>Préstamos</a>
 			</nav>
 			<div class="seguridad">
 				<span class="punto-seguridad"></span>
@@ -201,7 +209,7 @@ $mayor_gasto = $categorias_gastos ? max($categorias_gastos) : 1;
 				<section class="panel-institucional reveal" id="prestamos" aria-label="Información de préstamos">
 					<div class="panel-institucional-icono icono-prestamo"></div>
 					<div><p class="etiqueta">Soluciones financieras</p><h2>Préstamos para tus proyectos</h2><p>Conoce las opciones de financiamiento del Banco Nacional de Changuinola.</p></div>
-					<a class="boton-secundario" href="mailto:soporte@bnchanguinola.local">Solicitar información <span>→</span></a>
+					<a class="boton-secundario" href="prestamos.php">Solicitar préstamo <span>→</span></a>
 				</section>
 
 				<section class="seccion-panel reveal">

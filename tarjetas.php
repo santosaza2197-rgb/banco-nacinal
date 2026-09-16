@@ -1,6 +1,14 @@
 <?php
 session_start();
 
+// Verificación de sesión expirada (20 minutos = 1200 segundos).
+if (isset($_SESSION['ultima_actividad']) && (time() - $_SESSION['ultima_actividad'] > 1200)) {
+    session_destroy();
+    header('Location: loing.php?expirada=1');
+    exit;
+}
+$_SESSION['ultima_actividad'] = time();
+
 if (!isset($_SESSION['usuario_id']) || !filter_var($_SESSION['usuario_id'], FILTER_VALIDATE_INT)) {
     header('Location: loing.php');
     exit;
@@ -79,6 +87,7 @@ function escapar($valor): string
                 <a class="nav-enlace" href="transferir.php"><span class="icono icono-flecha"></span>Transferir</a>
                 <a class="nav-enlace" href="pagar_servicio.php"><span class="icono icono-documento"></span>Pagar servicios</a>
                 <a class="nav-enlace activo" href="tarjetas.php"><span class="icono icono-tarjeta"></span>Mis tarjetas</a>
+                <a class="nav-enlace" href="prestamos.php"><span class="icono icono-prestamo"></span>Préstamos</a>
             </nav>
         </aside>
 

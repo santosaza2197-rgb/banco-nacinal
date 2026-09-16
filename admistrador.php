@@ -3,6 +3,14 @@ session_start();
 require_once __DIR__ . '/conexion.php';
 require_once __DIR__ . '/monitoreo.php';
 
+// Verificación de sesión expirada (20 minutos = 1200 segundos).
+if (isset($_SESSION['ultima_actividad']) && (time() - $_SESSION['ultima_actividad'] > 1200)) {
+    session_destroy();
+    header('Location: loing.php?expirada=1');
+    exit;
+}
+$_SESSION['ultima_actividad'] = time();
+
 // El cierre de sesión se procesa antes de enviar cualquier HTML.
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['cerrar_sesion'])) {
     $_SESSION = [];
@@ -67,13 +75,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion']) && $_POST['
         $mensaje_tipo = 'error';
     } else {
         $hash = password_hash($contrasena, PASSWORD_DEFAULT);
+$rol = in_array($_POST['rol'] ?? '', ['cliente', 'admin', 'compliance', 'auditor', 'cajero', 'gerente'], true)
+            ? $_POST['rol']
+            : 'cliente';
         $debe_cambiar = 0;
 
         $insertar_usuario = $conexion->prepare(
-              'INSERT INTO usuarios (nombre, apellido, usuario, cedula, correo, telefono, contrasena, debe_cambiar_contrasena, es_admin)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)'
+              'INSERT INTO usuarios (nombre, apellido, usuario, cedula, correo, telefono, contrasena, debe_cambiar_contrasena, es_admin, rol)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)'
         );
-           $insertar_usuario->bind_param('sssssssi', $nombre, $apellido, $usuario, $cedula, $correo, $telefono, $hash, $debe_cambiar);
+            $insertar_usuario->bind_param('sssssssis', $nombre, $apellido, $usuario, $cedula, $correo, $telefono, $hash, $debe_cambiar, $rol);
 
         if ($insertar_usuario->execute()) {
             $nuevo_usuario_id = $insertar_usuario->insert_id;
@@ -95,6 +106,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion']) && $_POST['
             registrar_auditoria($conexion, $usuario_id, 'Creó un nuevo usuario', 'usuarios', $nuevo_usuario_id, "Nombre: {$nombre} {$apellido}");
             $mensaje = 'Usuario creado correctamente. Deberá cambiar su contraseña al iniciar sesión.';
             $contrasena_temporal_mostrada = $contrasena;
+
+            // Screening contra la lista local PEP/sanciones.
+            if (verificar_lista_pep($conexion, $nuevo_usuario_id, $nombre . ' ' . $apellido)) {
+                $mensaje = 'Usuario creado correctamente. Atención: el nombre coincide con la lista PEP/sanciones y se generó una alerta de riesgo alto.';
+            }
         } else {
             $mensaje = 'No se pudo crear el usuario (¿la cédula o el correo ya existen?).';
             $mensaje_tipo = 'error';
@@ -229,6 +245,7 @@ foreach ($usuarios as $u) {
             <nav class="navegacion">
                 <a class="nav-enlace activo" href="admistrador.php">Usuarios y cuentas</a>
                 <a class="nav-enlace" href="usuarios_admin.php">Gestionar usuarios</a>
+                <a class="nav-enlace" href="admin_prestamos.php">Préstamos</a>
                 <a class="nav-enlace" href="compliance.php">Cumplimiento (AML/CFT)</a>
                 <a class="nav-enlace" href="admin_tickets.php">Tickets de soporte</a>
             </nav>
@@ -286,13 +303,21 @@ foreach ($usuarios as $u) {
                             </div>
                         </div>
                         <div class="admin-form-fila">
-                            <label>Tipo de cuenta inicial
-                                <select name="tipo_cuenta">
-                                    <option value="">No crear cuenta todavía</option>
-                                    <option value="Ahorro">Ahorro</option>
-                                    <option value="Corriente">Corriente</option>
-                                </select>
-                            </label>
+<label>Tipo de cuenta inicial
+                                    <select name="tipo_cuenta">
+                                        <option value="">No crear cuenta todavía</option>
+                                        <option value="Ahorro">Ahorro</option>
+                                        <option value="Corriente">Corriente</option>
+                                    </select>
+                                </label>
+                                <label>Rol
+                                    <select name="rol">
+                                        <option value="cliente">Cliente</option>
+                                        <option value="cajero">Cajero</option>
+                                        <option value="gerente">Gerente</option>
+                                        <option value="admin">Administrador</option>
+                                    </select>
+                                </label>
                             <label>Saldo inicial<input type="text" name="saldo_inicial" value="0.00"></label>
                         </div>
                         <button class="btn-primary" type="submit" style="margin-top:10px;">Crear usuario</button>

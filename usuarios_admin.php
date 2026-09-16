@@ -3,6 +3,14 @@ session_start();
 require_once __DIR__ . '/conexion.php';
 require_once __DIR__ . '/monitoreo.php';
 
+// Verificación de sesión expirada (20 minutos = 1200 segundos).
+if (isset($_SESSION['ultima_actividad']) && (time() - $_SESSION['ultima_actividad'] > 1200)) {
+    session_destroy();
+    header('Location: loing.php?expirada=1');
+    exit;
+}
+$_SESSION['ultima_actividad'] = time();
+
 if (!isset($_SESSION['usuario_id']) || !filter_var($_SESSION['usuario_id'], FILTER_VALIDATE_INT)) {
     header('Location: loing.php');
     exit;
@@ -40,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $cedula = trim($_POST['cedula'] ?? '');
         $correo = trim($_POST['correo'] ?? '');
         $telefono = trim($_POST['telefono'] ?? '');
-        $rol = in_array($_POST['rol'] ?? '', ['cliente', 'admin', 'compliance', 'auditor'], true)
+        $rol = in_array($_POST['rol'] ?? '', ['cliente', 'admin', 'compliance', 'auditor', 'cajero', 'gerente'], true)
             ? $_POST['rol']
             : 'cliente';
         $es_admin = isset($_POST['es_admin']) ? 1 : 0;
@@ -61,6 +69,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($actualizar->execute()) {
                 registrar_auditoria($conexion, $usuario_admin_id, 'Modificó datos de usuario', 'usuarios', $usuario_id, "Usuario: {$correo}");
                 $mensaje = 'Datos del usuario actualizados.';
+
+                // Screening contra la lista local PEP/sanciones con el nombre actualizado.
+                if (verificar_lista_pep($conexion, $usuario_id, $nombre . ' ' . $apellido)) {
+                    $mensaje .= ' Atención: el nombre coincide con la lista PEP/sanciones y se generó una alerta de riesgo alto.';
+                }
             } else {
                 $mensaje = 'No se pudieron actualizar los datos. Verifica que la cédula o el correo no estén repetidos.';
                 $mensaje_tipo = 'error';
@@ -199,7 +212,7 @@ while ($usuario = $resultado->fetch_assoc()) {
                                     <label>Correo<input type="email" name="correo" value="<?= escapar_usuario($usuario['correo']) ?>" required></label>
                                     <label>Teléfono<input type="text" name="telefono" value="<?= escapar_usuario($usuario['telefono']) ?>"></label>
                                     <label>Rol<select name="rol">
-                                        <?php foreach (['cliente', 'admin', 'compliance', 'auditor'] as $rol): ?>
+                                        <?php foreach (['cliente', 'admin', 'compliance', 'auditor', 'cajero', 'gerente'] as $rol): ?>
                                             <option value="<?= $rol ?>" <?= $usuario['rol'] === $rol ? 'selected' : '' ?>><?= ucfirst($rol) ?></option>
                                         <?php endforeach; ?>
                                     </select></label>

@@ -1,6 +1,14 @@
 <?php
 session_start();
 
+// Verificación de sesión expirada (20 minutos = 1200 segundos).
+if (isset($_SESSION['ultima_actividad']) && (time() - $_SESSION['ultima_actividad'] > 1200)) {
+    session_destroy();
+    header('Location: loing.php?expirada=1');
+    exit;
+}
+$_SESSION['ultima_actividad'] = time();
+
 header('Content-Type: application/json; charset=utf-8');
 
 if (!isset($_SESSION['usuario_id']) || !filter_var($_SESSION['usuario_id'], FILTER_VALIDATE_INT)) {
@@ -31,13 +39,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $asunto = trim((string) ($entrada['asunto'] ?? ''));
     $mensaje = trim((string) ($entrada['mensaje'] ?? ''));
 
+    // La etiqueta visible se traduce al valor del enum de la base de datos.
     $categorias_validas = [
-        'Atención de cuenta',
-        'Transferencias',
-        'Seguridad'
+        'Atención de cuenta' => 'cuenta',
+        'Transferencias' => 'transferencias',
+        'Seguridad' => 'seguridad'
     ];
 
-    if (!in_array($categoria, $categorias_validas, true)) {
+    if (!isset($categorias_validas[$categoria])) {
         http_response_code(400);
         responderJson(false, 'Categoría no válida.');
     }
@@ -46,6 +55,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         http_response_code(400);
         responderJson(false, 'Debes completar el asunto y el mensaje.');
     }
+
+    $categoria_bd = $categorias_validas[$categoria];
 
     $stmt = $conexion->prepare(
         'INSERT INTO tickets_soporte (usuario_id, categoria, asunto, mensaje, estado, fecha_creacion)
@@ -57,7 +68,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         responderJson(false, 'No se pudo preparar la consulta.');
     }
 
-    $stmt->bind_param('isss', $usuario_id, $categoria, $asunto, $mensaje);
+    $stmt->bind_param('isss', $usuario_id, $categoria_bd, $asunto, $mensaje);
 
     if (!$stmt->execute()) {
         $stmt->close();
@@ -87,11 +98,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $stmt->execute();
     $resultado = $stmt->get_result();
 
+    // Traducir el enum de la base de datos a la etiqueta visible.
+    $etiquetas_categoria = [
+        'cuenta' => 'Atención de cuenta',
+        'transferencias' => 'Transferencias',
+        'seguridad' => 'Seguridad'
+    ];
+
     $tickets = [];
     while ($fila = $resultado->fetch_assoc()) {
         $tickets[] = [
             'id' => (int) $fila['id'],
-            'categoria' => $fila['categoria'],
+            'categoria' => $etiquetas_categoria[$fila['categoria']] ?? $fila['categoria'],
             'asunto' => $fila['asunto'],
             'mensaje' => $fila['mensaje'],
             'estado' => $fila['estado'],

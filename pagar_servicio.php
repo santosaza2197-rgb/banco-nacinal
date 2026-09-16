@@ -2,12 +2,21 @@
 // Todas las operaciones de esta página requieren una sesión válida.
 session_start();
 
+// Verificación de sesión expirada (20 minutos = 1200 segundos).
+if (isset($_SESSION['ultima_actividad']) && (time() - $_SESSION['ultima_actividad'] > 1200)) {
+    session_destroy();
+    header('Location: loing.php?expirada=1');
+    exit;
+}
+$_SESSION['ultima_actividad'] = time();
+
 if (!isset($_SESSION['usuario_id']) || !filter_var($_SESSION['usuario_id'], FILTER_VALIDATE_INT)) {
     header('Location: loing.php');
     exit;
 }
 
 require_once __DIR__ . '/conexion.php';
+require_once __DIR__ . '/monitoreo.php';
 $usuario_id = (int) $_SESSION['usuario_id'];
 $error = '';
 $exito = isset($_GET['estado']) && $_GET['estado'] === 'exito';
@@ -97,7 +106,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
             $registrar_transaccion->bind_param('isds', $cuenta_id, $tipo, $monto, $descripcion);
             $registrar_transaccion->execute();
+            $transaccion_id = (int) $registrar_transaccion->insert_id;
             $registrar_transaccion->close();
+
+            // Monitoreo AML y auditoría del pago de servicio.
+            evaluar_transaccion($conexion, $transaccion_id, $cuenta_id, $tipo, (float) $monto);
+            registrar_auditoria($conexion, $usuario_id, 'Pagó un servicio', 'transacciones', $transaccion_id, 'Monto: $' . number_format((float) $monto, 2) . ' - ' . $servicio['nombre']);
 
             $conexion->commit();
             header('Location: pagar_servicio.php?estado=exito');
@@ -129,6 +143,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <a class="nav-enlace" href="transferir.php"><span class="icono icono-flecha"></span>Transferir</a>
                 <a class="nav-enlace activo" href="pagar_servicio.php"><span class="icono icono-documento"></span>Pagar servicios</a>
                 <a class="nav-enlace" href="tarjetas.php"><span class="icono icono-tarjeta"></span>Mis tarjetas</a>
+                <a class="nav-enlace" href="prestamos.php"><span class="icono icono-prestamo"></span>Préstamos</a>
             </nav>
         </aside>
 

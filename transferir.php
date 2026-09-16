@@ -1,15 +1,25 @@
 <?php
 session_start();
 
+// Verificación de sesión expirada (20 minutos = 1200 segundos).
+if (isset($_SESSION['ultima_actividad']) && (time() - $_SESSION['ultima_actividad'] > 1200)) {
+    session_destroy();
+    header('Location: loing.php?expirada=1');
+    exit;
+}
+$_SESSION['ultima_actividad'] = time();
+
 if (!isset($_SESSION['usuario_id']) || !filter_var($_SESSION['usuario_id'], FILTER_VALIDATE_INT)) {
     header('Location: loing.php');
     exit;
 }
 
 require_once __DIR__ . '/conexion.php';
+require_once __DIR__ . '/monitoreo.php';
 $usuario_id = (int) $_SESSION['usuario_id'];
 $error = '';
 $exito = isset($_GET['estado']) && $_GET['estado'] === 'exito';
+$pendiente = isset($_GET['estado']) && $_GET['estado'] === 'pendiente';
 
 function escapar($valor): string
 {
@@ -86,6 +96,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new RuntimeException('La transferencia supera tu límite diario de $5,000.00.');
             }
 
+            // Las transferencias mayores a $5,000 requieren autorización del gerente antes de procesarse.
+            if ((float) $monto > 5000.00) {
+                $solicitar_autorizacion = $conexion->prepare(
+                    'INSERT INTO autorizaciones (tipo_operacion, cuenta_id, cuenta_destino, monto, solicitado_por)
+                     VALUES ("transferencia", ?, ?, ?, ?)'
+                );
+                if (!$solicitar_autorizacion) {
+                    throw new RuntimeException('El módulo de autorizaciones no está disponible todavía.');
+                }
+                $solicitar_autorizacion->bind_param('isdi', $id_origen, $numero_destino, $monto, $usuario_id);
+                $solicitar_autorizacion->execute();
+                $autorizacion_id = (int) $solicitar_autorizacion->insert_id;
+                $solicitar_autorizacion->close();
+
+                registrar_auditoria($conexion, $usuario_id, 'Solicitó una transferencia grande', 'autorizaciones', $autorizacion_id, 'Monto: $' . number_format((float) $monto, 2) . ' a la cuenta ' . $numero_destino);
+
+                $conexion->commit();
+                header('Location: transferir.php?estado=pendiente');
+                exit;
+            }
+
             $descontar = $conexion->prepare('UPDATE cuentas SET saldo = saldo - ? WHERE id = ?');
             $descontar->bind_param('di', $monto, $id_origen);
             $descontar->execute();
@@ -104,12 +135,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $descripcion_salida = 'Transferencia a ' . $numero_destino;
             $registrar->bind_param('isds', $id_origen, $tipo_salida, $monto, $descripcion_salida);
             $registrar->execute();
+            $transaccion_enviada_id = (int) $registrar->insert_id;
 
             $tipo_entrada = 'transferencia_recibida';
             $descripcion_entrada = 'Transferencia recibida';
             $registrar->bind_param('isds', $id_destino, $tipo_entrada, $monto, $descripcion_entrada);
             $registrar->execute();
             $registrar->close();
+
+            // Monitoreo AML y auditoría sobre la operación enviada.
+            evaluar_transaccion($conexion, $transaccion_enviada_id, $id_origen, $tipo_salida, (float) $monto);
+            registrar_auditoria($conexion, $usuario_id, 'Realizó una transferencia', 'transacciones', $transaccion_enviada_id, 'Monto: $' . number_format((float) $monto, 2) . ' a la cuenta ' . $numero_destino);
 
             $conexion->commit();
             header('Location: transferir.php?estado=exito');
@@ -141,6 +177,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <a class="nav-enlace activo" href="transferir.php"><span class="icono icono-flecha"></span>Transferir</a>
                 <a class="nav-enlace" href="pagar_servicio.php"><span class="icono icono-documento"></span>Pagar servicios</a>
                 <a class="nav-enlace" href="tarjetas.php"><span class="icono icono-tarjeta"></span>Mis tarjetas</a>
+                <a class="nav-enlace" href="prestamos.php"><span class="icono icono-prestamo"></span>Préstamos</a>
             </nav>
         </aside>
 
@@ -156,6 +193,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </div>
 
                     <?php if ($exito): ?><p class="mensaje-exito" role="status">Transferencia realizada correctamente.</p><?php endif; ?>
+                    <?php if ($pendiente): ?><p class="mensaje-exito" role="status">Tu transferencia supera $5,000.00 y quedó pendiente de autorización del gerente.</p><?php endif; ?>
                     <?php if ($error): ?><p class="mensaje-error" role="alert"><?= escapar($error) ?></p><?php endif; ?>
 
                     <?php if ($cuentas): ?>

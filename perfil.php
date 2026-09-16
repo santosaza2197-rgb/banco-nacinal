@@ -8,6 +8,7 @@ if (!isset($_SESSION['usuario_id']) || !filter_var($_SESSION['usuario_id'], FILT
 }
 
 require_once __DIR__ . '/conexion.php';
+require_once __DIR__ . '/monitoreo.php';
 $usuario_id = (int) $_SESSION['usuario_id'];
 $mensaje = '';
 $error = '';
@@ -29,6 +30,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($actualizar->execute()) {
             $mensaje = 'Tus datos fueron actualizados correctamente.';
+            // Screening silencioso contra la lista PEP/sanciones: no se revela el resultado al cliente.
+            verificar_lista_pep($conexion, $usuario_id, $nombre . ' ' . $apellido);
         } else {
             $error = 'No fue posible actualizar tus datos.';
         }

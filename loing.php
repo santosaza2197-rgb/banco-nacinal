@@ -3,7 +3,25 @@ session_start();
 require_once __DIR__ . '/conexion.php';
 require_once __DIR__ . '/correo_config.php';
 
+// Actualizar actividad si el usuario ya está logueado.
+if (isset($_SESSION['usuario_id'])) {
+    $_SESSION['ultima_actividad'] = time();
+}
+
+// Verificación de sesión expirada (20 minutos = 1200 segundos).
+if (isset($_SESSION['ultima_actividad']) && (time() - $_SESSION['ultima_actividad'] > 1200)) {
+    session_destroy();
+    header('Location: loing.php?expirada=1');
+    exit;
+}
+$_SESSION['ultima_actividad'] = time();
+
 $mensaje = '';
+
+// Aviso mostrado cuando la sesión se cerró por inactividad.
+if (isset($_GET['expirada']) && $_GET['expirada'] === '1') {
+    $mensaje = 'Tu sesión expiró por inactividad. Inicia sesión de nuevo.';
+}
 
 function enviar_codigo_recuperacion(string $correo, string $codigo): bool
 {
@@ -183,7 +201,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    if ($accion !== 'enviar_codigo' && $accion !== 'cambiar_contrasena') {
+    if (!in_array($accion, ['enviar_codigo', 'verificar_codigo', 'cambiar_contrasena'], true)) {
     $usuario = trim($_POST['usuario'] ?? '');
     $contrasena = $_POST['contrasena'] ?? '';
 
@@ -191,7 +209,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $mensaje = 'Escribe tu usuario y tu contraseña.';
     } else {
         $consulta = $conexion->prepare(
-            'SELECT id, contrasena, debe_cambiar_contrasena, es_admin FROM usuarios WHERE usuario = ? LIMIT 1'
+            'SELECT id, contrasena, debe_cambiar_contrasena, es_admin, rol FROM usuarios WHERE usuario = ? LIMIT 1'
         );
         $consulta->bind_param('s', $usuario);
         $consulta->execute();
@@ -201,7 +219,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($datos_usuario && password_verify($contrasena, $datos_usuario['contrasena'])) {
             session_regenerate_id(true);
             $_SESSION['usuario_id'] = (int) $datos_usuario['id'];
-            $destino = (int) $datos_usuario['es_admin'] === 1 ? 'admistrador.php' : 'principal.php';
+            $_SESSION['ultima_actividad'] = time();
+            $rol_usuario = (string) ($datos_usuario['rol'] ?? 'cliente');
+            if ((int) $datos_usuario['es_admin'] === 1 || $rol_usuario === 'admin') {
+                $destino = 'admistrador.php';
+            } elseif ($rol_usuario === 'cajero') {
+                $destino = 'cajero.php';
+            } elseif ($rol_usuario === 'gerente') {
+                $destino = 'gerente.php';
+            } else {
+                $destino = 'principal.php';
+            }
             header('Location: ' . $destino);
             exit;
         }
