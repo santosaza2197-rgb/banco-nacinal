@@ -3,4 +3,4 @@
 const SMTP_HOST = 'smtp.gmail.com';
 const SMTP_PORT = 587;
 const SMTP_USUARIO = 'joaquinsantos060@gmail.com';
-const SMTP_CLAVE = 'micouuhwyzlmxbpv';
+const SMTP_CLAVE = 'wxzzpkkttskylpjm';

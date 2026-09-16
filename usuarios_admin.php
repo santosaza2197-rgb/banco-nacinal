@@ -2,6 +2,7 @@
 session_start();
 require_once __DIR__ . '/conexion.php';
 require_once __DIR__ . '/monitoreo.php';
+require_once __DIR__ . '/tarjeta_card.php';
 
 // Verificación de sesión expirada (20 minutos = 1200 segundos).
 if (isset($_SESSION['ultima_actividad']) && (time() - $_SESSION['ultima_actividad'] > 1200)) {
@@ -124,6 +125,42 @@ $resultado = $conexion->query(
 while ($usuario = $resultado->fetch_assoc()) {
     $usuarios[] = $usuario;
 }
+
+// Tarjetas por cliente con tipo, cuenta, requisitos y activación (misma card del cliente).
+$tarjetas_por_usuario = [];
+$ids_clientes = array_column(array_filter($usuarios, fn($u) => (int) $u['es_admin'] !== 1), 'id');
+if ($ids_clientes) {
+    $lista_ids = implode(',', array_map('intval', $ids_clientes));
+    $r_tj = $conexion->query(
+        'SELECT t.id, t.numero_tarjeta, t.tipo, t.fecha_vencimiento, t.activa,
+                t.estado_activacion, t.fecha_asignacion, t.fecha_activacion_programada, t.fecha_activacion,
+                tp.nombre AS tipo_nombre, c.numero_cuenta, c.usuario_id
+         FROM tarjetas AS t
+         INNER JOIN cuentas AS c ON c.id = t.cuenta_id
+         LEFT JOIN tipos_tarjeta AS tp ON tp.id = t.tipo_id
+         WHERE c.usuario_id IN (' . $lista_ids . ')
+         ORDER BY t.id DESC'
+    );
+    while ($r_tj && ($tj = $r_tj->fetch_assoc())) {
+        $tarjetas_por_usuario[(int) $tj['usuario_id']][] = $tj;
+    }
+
+    foreach ($tarjetas_por_usuario as $uid => $lista) {
+        foreach ($lista as $k => $tj) {
+            $tid = (int) $tj['id'];
+            $q_rq = $conexion->prepare(
+                'SELECT r.nombre, tr.cumplido
+                 FROM tarjeta_requisitos AS tr
+                 INNER JOIN requisitos_tarjeta AS r ON r.id = tr.requisito_id
+                 WHERE tr.tarjeta_id = ? ORDER BY r.orden, r.id'
+            );
+            $q_rq->bind_param('i', $tid);
+            $q_rq->execute();
+            $tarjetas_por_usuario[$uid][$k]['requisitos'] = $q_rq->get_result()->fetch_all(MYSQLI_ASSOC);
+            $q_rq->close();
+        }
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -234,6 +271,21 @@ while ($usuario = $resultado->fetch_assoc()) {
                                     <?php if ((int) $usuario['debe_cambiar_contrasena'] === 1): ?><small>Debe cambiarla al iniciar sesión.</small><?php endif; ?>
                                 </form>
                                 <small class="admin-nota-contrasena">La contraseña actual no se puede mostrar porque está cifrada. Aquí puedes establecer una nueva.</small>
+                                <?php if ((int) $usuario['es_admin'] !== 1): ?>
+                                <div style="margin-top:14px;">
+                                    <div><strong>Tarjetas del cliente</strong></div>
+                                    <div class="tarjetas-lista" style="margin-top:8px;">
+                                        <?php $tjs = $tarjetas_por_usuario[(int) $usuario['id']] ?? []; ?>
+                                        <?php if ($tjs): ?>
+                                            <?php foreach ($tjs as $tj): ?>
+                                                <?= tarjeta_card_html($tj) ?>
+                                            <?php endforeach; ?>
+                                        <?php else: ?>
+                                            <?= tarjeta_vacia_html('admin_tarjetas.php?q=' . urlencode($usuario['cedula']), 'Asignar tarjeta') ?>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                                <?php endif; ?>
                             </article>
                         <?php endforeach; ?>
                         <?php if ($grupo_actual !== null): ?></div></div></details><?php endif; ?>

@@ -16,6 +16,9 @@ if (!isset($_SESSION['usuario_id']) || !filter_var($_SESSION['usuario_id'], FILT
 
 $usuario_id = (int) $_SESSION['usuario_id'];
 require_once __DIR__ . '/conexion.php';
+require_once __DIR__ . '/activar_tarjetas.php';
+require_once __DIR__ . '/tarjeta_card.php';
+activar_tarjetas_pendientes($conexion, null);
 
 $error = '';
 $exito = isset($_GET['estado']) && $_GET['estado'] === 'exito';
@@ -48,12 +51,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Obtener únicamente tarjetas vinculadas a cuentas del usuario conectado.
+// Obtener únicamente tarjetas vinculadas a cuentas del usuario conectado,
+// con su tipo asignado, requisitos y estado de activación.
 $consulta_tarjetas = $conexion->prepare(
     'SELECT t.id, t.numero_tarjeta, t.tipo, t.fecha_vencimiento, t.activa,
-            c.numero_cuenta, c.tipo_cuenta
+            t.estado_activacion, t.fecha_asignacion, t.fecha_activacion_programada, t.fecha_activacion,
+            tp.nombre AS tipo_nombre, c.numero_cuenta, c.tipo_cuenta
      FROM tarjetas AS t
      INNER JOIN cuentas AS c ON c.id = t.cuenta_id
+     LEFT JOIN tipos_tarjeta AS tp ON tp.id = t.tipo_id
      WHERE c.usuario_id = ?
      ORDER BY t.id DESC'
 );
@@ -61,6 +67,21 @@ $consulta_tarjetas->bind_param('i', $usuario_id);
 $consulta_tarjetas->execute();
 $tarjetas = $consulta_tarjetas->get_result()->fetch_all(MYSQLI_ASSOC);
 $consulta_tarjetas->close();
+
+foreach ($tarjetas as &$tj) {
+    $tid = (int) $tj['id'];
+    $q_rq = $conexion->prepare(
+        'SELECT r.nombre, tr.cumplido
+         FROM tarjeta_requisitos AS tr
+         INNER JOIN requisitos_tarjeta AS r ON r.id = tr.requisito_id
+         WHERE tr.tarjeta_id = ? ORDER BY r.orden, r.id'
+    );
+    $q_rq->bind_param('i', $tid);
+    $q_rq->execute();
+    $tj['requisitos'] = $q_rq->get_result()->fetch_all(MYSQLI_ASSOC);
+    $q_rq->close();
+}
+unset($tj);
 
 function escapar($valor): string
 {
@@ -73,7 +94,7 @@ function escapar($valor): string
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mis tarjetas</title>
-    <link rel="stylesheet" href="principal.css">
+    <link rel="stylesheet" href="principal.css?v=2">
 </head>
 <body>
     <div class="aplicacion">
@@ -101,6 +122,7 @@ function escapar($valor): string
                         </div>
                         <span class="mini-estado mini-estado-verde"><?= count($tarjetas) ?> tarjeta(s)</span>
                     </div>
+                    <div style="margin-bottom:14px;"><a class="boton-secundario" href="solicitar_tarjeta.php">Solicitar nueva tarjeta <span>→</span></a></div>
 
                     <?php if ($exito): ?><p class="mensaje-exito" role="status">Estado de tarjeta actualizado.</p><?php endif; ?>
                     <?php if ($error): ?><p class="mensaje-error" role="alert"><?= escapar($error) ?></p><?php endif; ?>
@@ -108,39 +130,18 @@ function escapar($valor): string
                     <?php if ($tarjetas): ?>
                         <div class="tarjetas-lista">
                             <?php foreach ($tarjetas as $tarjeta): ?>
-                                <?php $numero = preg_replace('/\D+/', '', (string) $tarjeta['numero_tarjeta']); ?>
-                                <article class="tarjeta-item">
-                                    <div class="tarjeta-ppal">
-                                        <div class="card-top">
-                                            <span class="card-banco">Banco Nacional · <?= escapar($tarjeta['tipo']) ?></span>
-                                            <span class="card-chip"></span>
-                                        </div>
-                                        <div class="card-number">•••• <?= escapar(substr($numero, -4)) ?></div>
-                                        <div class="card-bottom">
-                                            <div>
-                                                <span>Cuenta</span>
-                                                <strong>•••• <?= escapar(substr($tarjeta['numero_cuenta'], -4)) ?></strong>
-                                            </div>
-                                            <span class="card-validity"><?= escapar($tarjeta['fecha_vencimiento']) ?></span>
-                                        </div>
-                                    </div>
-                                    <div class="tarjeta-controles">
-                                        <span class="mini-estado <?= (int) $tarjeta['activa'] === 1 ? 'mini-estado-verde' : 'mini-estado-rojo' ?>">
-                                            <?= (int) $tarjeta['activa'] === 1 ? 'Activa' : 'Bloqueada' ?>
-                                        </span>
+                                <?= tarjeta_card_html($tarjeta, '
                                         <form method="post" action="tarjetas.php">
-                                            <input type="hidden" name="tarjeta_id" value="<?= (int) $tarjeta['id'] ?>">
-                                            <input type="hidden" name="nuevo_estado" value="<?= (int) $tarjeta['activa'] === 1 ? 0 : 1 ?>">
-                                            <button class="boton-linea" type="submit">
-                                                <?= (int) $tarjeta['activa'] === 1 ? 'Bloquear tarjeta' : 'Desbloquear tarjeta' ?>
-                                            </button>
-                                        </form>
-                                    </div>
-                                </article>
+                                            <input type="hidden" name="tarjeta_id" value="' . (int) $tarjeta['id'] . '">
+                                            <input type="hidden" name="nuevo_estado" value="' . ((int) $tarjeta['activa'] === 1 ? 0 : 1) . '">
+                                            <button class="boton-linea" type="submit">' . ((int) $tarjeta['activa'] === 1 ? 'Bloquear tarjeta' : 'Desbloquear tarjeta') . '</button>
+                                        </form>') ?>
                             <?php endforeach; ?>
                         </div>
                     <?php else: ?>
-                        <p class="mensaje-vacio">No tienes tarjetas registradas.</p>
+                        <div class="tarjetas-lista">
+                            <?= tarjeta_vacia_html('solicitar_tarjeta.php', 'Solicitar tarjeta') ?>
+                        </div>
                     <?php endif; ?>
                 </section>
             </main>

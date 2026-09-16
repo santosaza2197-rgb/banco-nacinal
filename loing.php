@@ -224,7 +224,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ((int) $datos_usuario['es_admin'] === 1 || $rol_usuario === 'admin') {
                 $destino = 'admistrador.php';
             } elseif ($rol_usuario === 'cajero') {
-                $destino = 'cajero.php';
+                $destino = 'caja.php';
             } elseif ($rol_usuario === 'gerente') {
                 $destino = 'gerente.php';
             } else {

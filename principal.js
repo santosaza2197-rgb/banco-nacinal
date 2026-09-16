@@ -43,6 +43,24 @@ document.addEventListener('DOMContentLoaded', () => {
 		}, 5000);
 	}
 
+	// Mostrar/ocultar el número completo de cuenta al hacer clic en "Ver número".
+	document.querySelectorAll('.numero-toggle').forEach((boton) => {
+		const numeroSpan = boton.closest('.cuenta-info')?.querySelector('.numero-cuenta');
+		if (!numeroSpan) return;
+
+		const numeroCompleto = numeroSpan.dataset.completo || '';
+		const numeroEnmascarado = numeroSpan.textContent.trim();
+		let mostrandoCompleto = false;
+
+		boton.addEventListener('click', () => {
+			mostrandoCompleto = !mostrandoCompleto;
+			numeroSpan.textContent = mostrandoCompleto ? numeroCompleto : numeroEnmascarado;
+			boton.textContent = mostrandoCompleto
+				? (boton.dataset.ocultar || 'Ocultar')
+				: (boton.dataset.mostrar || 'Ver número');
+		});
+	});
+
 	// Cambiar entre cuentas sin recargar la página.
 	document.querySelectorAll('[data-cuenta-tab]').forEach((tab) => {
 		tab.addEventListener('click', () => {

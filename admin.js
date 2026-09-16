@@ -1,4 +1,12 @@
 document.addEventListener('DOMContentLoaded', () => {
+	// Si el enlace activo del menú quedó fuera de la vista en el sidebar, lo trae a la vista.
+	document.querySelectorAll('.navegacion .nav-enlace.activo').forEach((enlace) => {
+		const menu = enlace.closest('.navegacion');
+		if (menu && enlace.offsetTop > menu.clientHeight) {
+			menu.scrollTop = enlace.offsetTop - 24;
+		}
+	});
+
 	const requisitosContrasena = [
 		['longitud', 'Mínimo 8 caracteres', valor => valor.length >= 8],
 		['mayuscula', 'Una letra mayúscula', valor => /[A-Z]/.test(valor)],

@@ -44,6 +44,86 @@ function escapar($valor): string
     return htmlspecialchars((string) $valor, ENT_QUOTES, 'UTF-8');
 }
 
+// Genera una tarjeta del catálogo para una cuenta: queda "Pendiente de activación"
+// y se activa sola 24h después (vía activar_tarjetas.php). Crea requisitos e historial.
+function asignar_tarjeta_debito(mysqli $conexion, int $cuenta_id, ?int $tipo_id = null, ?int $admin_id = null, ?int $solicitud_id = null): bool
+{
+    if ($tipo_id === null) {
+        $buscar = $conexion->prepare('SELECT id, categoria FROM tipos_tarjeta WHERE codigo = "debito_clave" LIMIT 1');
+        $buscar->execute();
+        $defecto = $buscar->get_result()->fetch_assoc();
+        $buscar->close();
+        if (!$defecto) {
+            return false;
+        }
+        $tipo_id = (int) $defecto['id'];
+        $categoria = $defecto['categoria'];
+    } else {
+        $buscar = $conexion->prepare('SELECT categoria FROM tipos_tarjeta WHERE id = ? LIMIT 1');
+        $buscar->bind_param('i', $tipo_id);
+        $buscar->execute();
+        $fila = $buscar->get_result()->fetch_assoc();
+        $buscar->close();
+        if (!$fila) {
+            return false;
+        }
+        $categoria = $fila['categoria'];
+    }
+
+    for ($intento = 0; $intento < 5; $intento++) {
+        $numero_tarjeta = '4' . str_pad((string) random_int(0, 999999999999999), 15, '0', STR_PAD_LEFT);
+        $existe = $conexion->prepare('SELECT id FROM tarjetas WHERE numero_tarjeta = ? LIMIT 1');
+        $existe->bind_param('s', $numero_tarjeta);
+        $existe->execute();
+        $duplicada = (bool) $existe->get_result()->fetch_assoc();
+        $existe->close();
+
+        if ($duplicada) {
+            continue;
+        }
+
+        $vencimiento = date('Y-m-d', strtotime('+4 years'));
+        $insertar = $conexion->prepare(
+            'INSERT INTO tarjetas (cuenta_id, numero_tarjeta, tipo, tipo_id, solicitud_id, activa, estado_activacion, fecha_asignacion, fecha_activacion_programada, asignado_por)
+             VALUES (?, ?, ?, ?, ?, 0, "pendiente", NOW(), DATE_ADD(NOW(), INTERVAL 1 DAY), ?)'
+        );
+        $insertar->bind_param('issiii', $cuenta_id, $numero_tarjeta, $categoria, $tipo_id, $solicitud_id, $admin_id);
+        $ok = $insertar->execute();
+        $tarjeta_id = (int) $insertar->insert_id;
+        $insertar->close();
+
+        if (!$ok) {
+            return false;
+        }
+
+        $req_q = $conexion->prepare('SELECT id FROM requisitos_tarjeta WHERE tipo_id = ? ORDER BY orden, id');
+        $req_q->bind_param('i', $tipo_id);
+        $req_q->execute();
+        $requisitos = $req_q->get_result()->fetch_all(MYSQLI_ASSOC);
+        $req_q->close();
+        $copiar = $conexion->prepare('INSERT IGNORE INTO tarjeta_requisitos (tarjeta_id, requisito_id) VALUES (?, ?)');
+        foreach ($requisitos as $r) {
+            $rid = (int) $r['id'];
+            $copiar->bind_param('ii', $tarjeta_id, $rid);
+            $copiar->execute();
+        }
+        $copiar->close();
+
+        $detalle_hist = 'Asignada al crear/asignar cuenta. Activación automática en 24h.';
+        $hist = $conexion->prepare(
+            'INSERT INTO tarjeta_historial (tarjeta_id, estado_anterior, estado_nuevo, cambiado_por, detalle)
+             VALUES (?, NULL, "pendiente", ?, ?)'
+        );
+        $hist->bind_param('iis', $tarjeta_id, $admin_id, $detalle_hist);
+        $hist->execute();
+        $hist->close();
+
+        return true;
+    }
+
+    return false;
+}
+
 $mensaje = '';
 $mensaje_tipo = 'ok'; // 'ok' o 'error'
 $contrasena_temporal_mostrada = '';
@@ -100,7 +180,16 @@ $rol = in_array($_POST['rol'] ?? '', ['cliente', 'admin', 'compliance', 'auditor
                 );
                 $insertar_cuenta->bind_param('issd', $nuevo_usuario_id, $numero_cuenta, $tipo_cuenta, $saldo_valido);
                 $insertar_cuenta->execute();
+                $nueva_cuenta_id = (int) $insertar_cuenta->insert_id;
                 $insertar_cuenta->close();
+
+                // Cada cuenta nueva puede llevar su tarjeta asignada (paso opcional del formulario).
+                if ($nueva_cuenta_id > 0) {
+                    $tipo_tarjeta_elegido = (int) ($_POST['tipo_tarjeta'] ?? 0);
+                    if ($tipo_tarjeta_elegido > 0) {
+                        asignar_tarjeta_debito($conexion, $nueva_cuenta_id, $tipo_tarjeta_elegido, $usuario_id, null);
+                    }
+                }
             }
 
             registrar_auditoria($conexion, $usuario_id, 'Creó un nuevo usuario', 'usuarios', $nuevo_usuario_id, "Nombre: {$nombre} {$apellido}");
@@ -186,6 +275,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion']) && $_POST['
 }
 
 // ---------------------------------------------------------------
+// Acción: asignar una tarjeta débito a una cuenta que aún no tiene.
+// ---------------------------------------------------------------
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion']) && $_POST['accion'] === 'asignar_tarjeta') {
+    $cuenta_id = (int) ($_POST['cuenta_id'] ?? 0);
+
+    $verificar = $conexion->prepare('SELECT id FROM tarjetas WHERE cuenta_id = ? LIMIT 1');
+    $verificar->bind_param('i', $cuenta_id);
+    $verificar->execute();
+    $ya_tiene = (bool) $verificar->get_result()->fetch_assoc();
+    $verificar->close();
+
+    if ($cuenta_id <= 0) {
+        $mensaje = 'La cuenta indicada no es válida.';
+        $mensaje_tipo = 'error';
+    } elseif ($ya_tiene) {
+        $mensaje = 'Esa cuenta ya tiene una tarjeta asignada.';
+        $mensaje_tipo = 'error';
+    } elseif (asignar_tarjeta_debito($conexion, $cuenta_id)) {
+        registrar_auditoria($conexion, $usuario_id, 'Asignó una tarjeta débito', 'tarjetas', $cuenta_id, "Cuenta ID: {$cuenta_id}");
+        $mensaje = 'Tarjeta débito asignada correctamente.';
+    } else {
+        $mensaje = 'No se pudo asignar la tarjeta. Inténtalo nuevamente.';
+        $mensaje_tipo = 'error';
+    }
+}
+
+// ---------------------------------------------------------------
 // Cargar todos los usuarios con sus cuentas para la tabla principal.
 // ---------------------------------------------------------------
 $usuarios = [];
@@ -210,6 +326,20 @@ while ($fila_cuenta = $resultado_cuentas->fetch_assoc()) {
 $total_usuarios = count($usuarios);
 $total_cuentas_bloqueadas = 0;
 $saldo_total_banco = 0.0;
+
+// Catálogo de tipos de tarjeta para el paso opcional "Asignar tarjeta" al crear cuenta.
+$tipos_tarjeta = [];
+$resultado_tipos = $conexion->query('SELECT id, nombre, categoria FROM tipos_tarjeta ORDER BY categoria, nombre');
+while ($resultado_tipos && ($fila_tipo = $resultado_tipos->fetch_assoc())) {
+    $tipos_tarjeta[] = $fila_tipo;
+}
+
+// Mapa de cuentas que ya tienen tarjeta (para mostrar el botón de asignar solo donde falta).
+$cuentas_con_tarjeta = [];
+$resultado_tarjetas = $conexion->query('SELECT DISTINCT cuenta_id FROM tarjetas');
+while ($resultado_tarjetas && ($fila_tarjeta = $resultado_tarjetas->fetch_assoc())) {
+    $cuentas_con_tarjeta[(int) $fila_tarjeta['cuenta_id']] = true;
+}
 foreach ($usuarios as $u) {
     foreach ($u['cuentas'] as $c) {
         $saldo_total_banco += (float) $c['saldo'];
@@ -244,6 +374,8 @@ foreach ($usuarios as $u) {
             </div>
             <nav class="navegacion">
                 <a class="nav-enlace activo" href="admistrador.php">Usuarios y cuentas</a>
+                <a class="nav-enlace" href="admin_equipo.php">Equipo y solicitudes</a>
+                <a class="nav-enlace" href="admin_tarjetas.php">Tarjetas</a>
                 <a class="nav-enlace" href="usuarios_admin.php">Gestionar usuarios</a>
                 <a class="nav-enlace" href="admin_prestamos.php">Préstamos</a>
                 <a class="nav-enlace" href="compliance.php">Cumplimiento (AML/CFT)</a>
@@ -319,6 +451,14 @@ foreach ($usuarios as $u) {
                                     </select>
                                 </label>
                             <label>Saldo inicial<input type="text" name="saldo_inicial" value="0.00"></label>
+                            <label>Asignar tarjeta (opcional)
+                                <select name="tipo_tarjeta">
+                                    <option value="0">Sin tarjeta por ahora</option>
+                                    <?php foreach ($tipos_tarjeta as $tt): ?>
+                                    <option value="<?= (int) $tt['id'] ?>"><?= escapar($tt['nombre']) ?> (<?= escapar($tt['categoria']) ?>)</option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </label>
                         </div>
                         <button class="btn-primary" type="submit" style="margin-top:10px;">Crear usuario</button>
                     </form>
@@ -349,7 +489,7 @@ foreach ($usuarios as $u) {
                                         <div class="admin-fila-cuenta">
                                             <div>
                                                 <strong><?= escapar($c['tipo_cuenta']) ?></strong>
-                                                <span>•••• <?= escapar(substr($c['numero_cuenta'], -4)) ?></span>
+                                                <span>N.º <?= escapar($c['numero_cuenta']) ?></span>
                                             </div>
                                             <span class="admin-saldo">$<?= number_format((float) $c['saldo'], 2, '.', ',') ?></span>
                                             <span class="admin-estado admin-estado-<?= $c['estado'] === 'activa' ? 'activa' : 'bloqueada' ?>"><?= $c['estado'] === 'activa' ? 'Activa' : 'Bloqueada' ?></span>
@@ -367,6 +507,14 @@ foreach ($usuarios as $u) {
                                                 <input type="text" name="nuevo_saldo" placeholder="Nuevo saldo" required>
                                                 <button class="btn-secondary" type="submit">Ajustar</button>
                                             </form>
+
+                                            <?php if (!isset($cuentas_con_tarjeta[(int) $c['id']])): ?>
+                                            <form method="POST" action="admistrador.php" class="admin-accion-inline">
+                                                <input type="hidden" name="accion" value="asignar_tarjeta">
+                                                <input type="hidden" name="cuenta_id" value="<?= (int) $c['id'] ?>">
+                                                <button class="btn-secondary" type="submit">Asignar tarjeta</button>
+                                            </form>
+                                            <?php endif; ?>
                                         </div>
                                     <?php endforeach; ?>
                                 </div>

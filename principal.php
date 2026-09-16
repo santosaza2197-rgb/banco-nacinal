@@ -2,6 +2,10 @@
 // Iniciar la sesión antes de leer o modificar $_SESSION.
 session_start();
 
+// Evitar que el navegador muestre una versión vieja guardada de esta página.
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
+
 // Verificación de sesión expirada (20 minutos = 1200 segundos).
 if (isset($_SESSION['ultima_actividad']) && (time() - $_SESSION['ultima_actividad'] > 1200)) {
     session_destroy();
@@ -126,8 +130,8 @@ $mayor_gasto = $categorias_gastos ? max($categorias_gastos) : 1;
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<title>Panel del cliente | Banco Nacional de Changuinola</title>
-	<link rel="stylesheet" href="principal.css">
-	<script src="principal.js" defer></script>
+	<link rel="stylesheet" href="principal.css?v=2">
+	<script src="principal.js?v=2" defer></script>
 </head>
 <body>
 	<div class="aplicacion">
@@ -215,14 +219,16 @@ $mayor_gasto = $categorias_gastos ? max($categorias_gastos) : 1;
 				<section class="seccion-panel reveal">
 					<div class="encabezado-seccion"><div><p class="etiqueta">Tus productos</p><h2>Cuentas bancarias</h2></div><a class="enlace-ver" href="#cuentas">Ver todas <span>→</span></a></div>
 					<?php if ($cuentas): ?>
+						<?php if (count($cuentas) > 1): ?>
 						<div class="tabs-cuentas" role="tablist" aria-label="Seleccionar cuenta">
 							<?php foreach ($cuentas as $indice => $cuenta): ?>
 								<button class="tab-cuenta <?= $indice === 0 ? 'activo' : '' ?>" type="button" role="tab" aria-selected="<?= $indice === 0 ? 'true' : 'false' ?>" data-cuenta-tab="<?= $indice ?>"><?= escapar($cuenta['tipo_cuenta']) ?><small>•••• <?= escapar(substr($cuenta['numero_cuenta'], -4)) ?></small></button>
 							<?php endforeach; ?>
 						</div>
+						<?php endif; ?>
 						<div class="lista-cuentas" id="cuentas">
 							<?php foreach ($cuentas as $indice => $cuenta): ?>
-								<article class="fila-cuenta <?= $indice === 0 ? 'cuenta-seleccionada' : '' ?>" data-cuenta-panel="<?= $indice ?>"><span class="cuenta-icono icono-cuenta"></span><div class="cuenta-info"><strong><?= escapar($cuenta['tipo_cuenta']) ?></strong><span>•••• <?= escapar(substr($cuenta['numero_cuenta'], -4)) ?></span></div><strong class="cuenta-saldo">$<?= number_format($cuenta['saldo'], 2, '.', ',') ?></strong><span class="estado-cuenta">Activa</span></article>
+								<article class="fila-cuenta <?= $indice === 0 ? 'cuenta-seleccionada' : '' ?>" data-cuenta-panel="<?= $indice ?>"><span class="cuenta-icono icono-cuenta"></span><div class="cuenta-info"><strong><?= escapar($cuenta['tipo_cuenta']) ?></strong><span class="numero-cuenta">N.º <?= escapar($cuenta['numero_cuenta']) ?></span></div><strong class="cuenta-saldo">$<?= number_format($cuenta['saldo'], 2, '.', ',') ?></strong><span class="estado-cuenta">Activa</span></article>
 							<?php endforeach; ?>
 						</div>
 					<?php else: ?><p class="mensaje-vacio">Todavía no tienes cuentas registradas.</p><?php endif; ?>

@@ -9,15 +9,18 @@
 
 .admin-seccion { margin-bottom: 20px; padding: 24px; }
 .btn-primary, .btn-secondary { display: inline-flex; align-items: center; justify-content: center; padding: 9px 13px; border-radius: 4px; cursor: pointer; font: inherit; font-size: .7rem; font-weight: 700; transition: color .2s, background .2s, border-color .2s; }
-.btn-primary { color: #fff; background: var(--azul); border: 1px solid var(--azul); }
-.btn-primary:hover { color: var(--azul-profundo); background: var(--dorado); border-color: var(--dorado); }
+.btn-primary { color: #fff; background: linear-gradient(135deg, #0d4a7a 0%, var(--azul) 100%); border: 1px solid var(--azul); }
+.btn-primary:hover { color: #041529; background: linear-gradient(135deg, #e9c169 0%, var(--dorado) 100%); border-color: var(--dorado); }
 .btn-secondary { color: var(--azul); background: transparent; border: 1px solid var(--dorado); }
-.btn-secondary:hover { color: var(--azul-profundo); background: var(--dorado-claro); }
+.btn-secondary:hover { color: #041529; background: var(--dorado-claro); }
 
 .admin-form-crear { display: grid; gap: 12px; margin-top: 14px; }
 .admin-form-fila { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .admin-form-fila label { display: grid; gap: 5px; color: var(--texto); font-size: .78rem; }
-.admin-form-fila input, .admin-form-fila select { padding: 9px 10px; border: 1px solid var(--linea); border-radius: 6px; font: inherit; }
+.admin-form-fila input, .admin-form-fila select { padding: 9px 10px; border: 1px solid var(--linea); border-radius: 6px; font: inherit; background: #fff; color: #173b57; }
+.admin-form-fila select option, .admin-form-gestion select option, .admin-seccion select option { color: #173b57; background: #fff; }
+body.modo-oscuro .admin-form-fila select, body.modo-oscuro .admin-form-fila select option { color: #eef5f8; background: #173c58; }
+.admin-form-fila input::placeholder, .admin-accion-inline input::placeholder, .encabezado-seccion input::placeholder { color: #486579; opacity: 1; }
 
 .admin-usuario-card { padding: 16px 0; border-bottom: 1px solid var(--linea); }
 .admin-usuario-card:last-child { border-bottom: none; }
@@ -62,14 +65,14 @@
 
 .admin-tabla-cuentas { display: grid; gap: 10px; }
 .admin-fila-cuenta, .admin-fila-alerta, .admin-fila-auditoria { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 12px; background: var(--azul-claro); border-radius: 8px; }
-.admin-fila-cuenta > div:first-child strong { display: block; font-size: .82rem; color: var(--texto); }
-.admin-fila-cuenta > div:first-child span { color: var(--muted); font-size: .7rem; }
+.admin-fila-cuenta > div:first-child strong { display: block; font-size: .82rem; color: var(--azul); }
+.admin-fila-cuenta > div:first-child span { color: #486579; font-size: .7rem; }
 .admin-saldo { font-weight: 700; color: var(--azul); margin-left: auto; }
 .admin-estado { padding: 3px 9px; border-radius: 999px; font-size: .66rem; font-weight: 700; }
 .admin-estado-activa { background: rgba(25, 118, 94, .12); color: var(--verde); }
 .admin-estado-bloqueada { background: rgba(179, 77, 77, .12); color: var(--rojo); }
 .admin-accion-inline { display: flex; align-items: center; gap: 6px; }
-.admin-accion-inline input[type="text"] { width: 100px; padding: 7px 8px; border: 1px solid var(--linea); border-radius: 6px; }
+.admin-accion-inline input[type="text"] { width: 100px; padding: 7px 8px; border: 1px solid var(--linea); border-radius: 6px; background: var(--superficie); color: var(--texto); }
 
 .admin-alerta-info { display: grid; gap: 2px; flex: 1; min-width: 220px; }
 .admin-alerta-info strong { color: var(--azul); font-size: .84rem; }
@@ -96,7 +99,7 @@
 }
 
 /* Refuerzo visual del módulo de usuarios. */
-.admin-seccion { background: linear-gradient(145deg, #ffffff 0%, #f5f9fc 100%); }
+.admin-seccion { background: linear-gradient(165deg, #ffffff 0%, #f5f9fc 100%); }
 .admin-grupo-usuarios { box-shadow: 0 8px 22px rgb(8 47 85 / 7%); transition: border-color .2s, box-shadow .2s, transform .2s; }
 .admin-grupo-usuarios:hover { border-color: #a9c4d8; box-shadow: 0 12px 28px rgb(8 47 85 / 11%); transform: translateY(-1px); }
 .admin-grupo-usuarios[open] { border-color: var(--dorado); }
@@ -116,7 +119,8 @@
 .admin-mensaje-ok { color: #15523f; background: #e5f4ed; border-color: #9ccdb8; }
 .admin-mensaje-error { color: #7d2d2d; background: #fbe9e9; border-color: #e2aaaa; }
 .admin-seccion { color: #173b57; }
-.admin-seccion h2, .admin-seccion h3 { color: #082f55; }
+.admin-seccion h2, .admin-seccion h3 { color: var(--azul); }
+.admin-seccion h2 { border-bottom: 2px solid rgb(199 154 59 / 45%); padding-bottom: 6px; }
 .admin-seccion p, .admin-seccion label, .admin-seccion summary { color: #173b57; }
 .admin-seccion small { color: #486579; }
 .admin-seccion input, .admin-seccion select, .admin-seccion option { color: #173b57; }
@@ -134,8 +138,8 @@
 .admin-seccion .admin-mensaje-error { color: #7d2d2d; }
 .admin-seccion .admin-mensaje code { color: #173b57; }
 body.modo-oscuro .admin-seccion .encabezado-seccion h2,
-body.modo-oscuro .admin-seccion h3 { color: #082f55 !important; }
-body.modo-oscuro .admin-seccion .etiqueta { color: #8a6317 !important; }
+body.modo-oscuro .admin-seccion h3 { color: #f1f6f9 !important; }
+body.modo-oscuro .admin-seccion .etiqueta { color: #f6e7b7 !important; }
 body.modo-oscuro .admin-tarjeta-resumen { background: #143650; border-color: #527086; }
 body.modo-oscuro .admin-tarjeta-resumen span { color: #c4d5df; }
 body.modo-oscuro .admin-tarjeta-resumen strong { color: #f1f6f9; }
@@ -162,6 +166,8 @@ body.modo-oscuro .admin-seccion select { color: #eef5f8; background: #173c58; bo
 body.modo-oscuro .admin-seccion input::placeholder { color: #c4d5df; }
 body.modo-oscuro .seccion-panel.admin-seccion .encabezado-seccion h2,
 body.modo-oscuro .seccion-panel.admin-seccion .encabezado-seccion p { color: #f1f6f9 !important; }
+body.modo-oscuro .admin-seccion .btn-primary { color: #fff !important; background: linear-gradient(135deg, #0d4a7a 0%, var(--azul) 100%) !important; border-color: #527086 !important; }
+body.modo-oscuro .admin-seccion .btn-primary:hover { color: #041529 !important; background: linear-gradient(135deg, #e9c169 0%, var(--dorado) 100%) !important; border-color: var(--dorado) !important; }
 body.modo-oscuro .admin-seccion .btn-secondary { color: #f6e7b7 !important; background: #173c58; border-color: #d8ad4f; }
 body.modo-oscuro .admin-seccion .btn-secondary:hover { color: #082f55 !important; background: #f4e3b5; }
 body.modo-oscuro .admin-seccion .admin-chip { color: #173b57 !important; background: #f3d98d; }

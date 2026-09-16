@@ -59,14 +59,14 @@ body::after {
 }
 
 .login-container {
-    background-color: rgba(13, 33, 74, 0.96);
+    background: linear-gradient(170deg, rgb(9 40 82 / 97%) 0%, rgb(13 33 74 / 98%) 55%, rgb(6 20 45 / 98%) 100%);
     backdrop-filter: blur(6px);
     padding: 22px 28px;
-    border-radius: 14px;
+    border-radius: 16px;
     text-align: center;
-    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 14px 44px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
     width: 320px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.16);
     position: relative;
     z-index: 5;
 }
@@ -137,7 +137,8 @@ body::after {
 }
 
 .input-group input::placeholder {
-    color: #94a3b8;
+    color: #cbd5e1;
+    opacity: 1;
 }
 
 .password-requirements {
@@ -253,7 +254,7 @@ body::after {
 .btn-primary {
     width: 100%;
     padding: 10px;
-    background-color: #2563eb;
+    background: linear-gradient(135deg, #2f6bd8 0%, #1d4ed8 100%);
     color: white;
     border: none;
     border-radius: 6px;
@@ -261,18 +262,20 @@ body::after {
     font-weight: bold;
     font-size: 13px;
     transition: 0.3s;
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
     margin-top: 3px;
 }
 
 .btn-primary:hover {
-    background-color: #1d4ed8;
+    background: linear-gradient(135deg, #1d4ed8 0%, #1e3fa8 100%);
+    box-shadow: 0 8px 20px rgba(37, 99, 235, 0.45);
 }
 
 .divider {
     display: flex;
     align-items: center;
     text-align: center;
-    color: #718096;
+    color: #cbd5e1;
     font-size: 11px;
     margin: 10px 0;
 }
@@ -306,7 +309,7 @@ body::after {
 }
 
 .footer-note {
-    color: #94a3b8;
+    color: #cbd5e1;
     font-size: 10px;
     margin-top: 12px;
     margin-bottom: 0;
